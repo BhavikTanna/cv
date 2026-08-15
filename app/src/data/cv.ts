@@ -4,6 +4,7 @@ export const profile = {
   location: 'Hinckley, England, United Kingdom',
   email: 'tanna_bhavik@hotmail.co.uk',
   linkedin: 'https://www.linkedin.com/in/bhavik-tanna-81a07b151',
+  github: 'https://github.com/BhavikTanna',
   summary:
     "I'm a Principal Engineer with 19+ years building and leading software, from secure defence systems to high-scale, AWS-native retail platforms. Today I lead technical strategy and architecture for Dunelm's Supply Chain engineering group, running three teams and driving initiatives across carrier management, fulfilment, and AI-assisted engineering. I stay hands-on, and I care as much about growing the engineers around me as I do about the systems we ship.",
 }
