@@ -1,0 +1,16 @@
+{
+  "name": "cv",
+  "private": true,
+  "packageManager": "yarn@4.18.0",
+  "workspaces": [
+    "app",
+    "infra"
+  ],
+  "scripts": {
+    "dev": "yarn workspace cv-app dev",
+    "build": "yarn workspace cv-app build",
+    "lint": "yarn workspace cv-app lint",
+    "cdk": "yarn workspace cv-infra cdk",
+    "deploy": "yarn build && yarn workspace cv-infra cdk deploy"
+  }
+}
