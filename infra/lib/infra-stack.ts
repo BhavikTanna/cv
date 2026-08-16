@@ -13,6 +13,41 @@ import * as path from 'path';
 const BUDGET_ALERT_EMAIL = 'bhaviktanna@gmail.com';
 const DOMAIN_NAME = 'bhaviktanna.dev';
 
+// The Brickwords game is a separate project with its own stack and bucket. It
+// is served from this distribution because this stack owns the apex domain.
+// The bucket name is a literal on both sides: the two stacks deploy
+// independently, so they agree on a name rather than a CloudFormation
+// reference. Must match `bucketName` in the brickwords stack.
+const GAME_BUCKET_NAME = 'bhaviktanna-brickwords-site';
+const GAME_PATH = 'brickwords';
+
+/*
+  Viewer-request function for the game's behaviours only.
+
+  CloudFront's defaultRootObject resolves "/" and nothing else, so a request for
+  /brickwords/ asks S3 for a key that does not exist. S3 404s, and this
+  distribution's own errorResponses below turn that into the CV's index.html —
+  they are distribution-wide, not per-behaviour, so they cannot be overridden
+  for this path. Rewriting the URI here stops the origin 404ing in the first
+  place.
+
+  Kept inline deliberately: infra/.gitignore excludes *.js, so a separate file
+  here would not be committed. The source of truth, with unit tests, is
+  infra/cloudfront/rewrite-index.js in the bhavik-puzzle-game repo — keep the
+  two in step. ES5 only; the CloudFront Functions runtime has no endsWith.
+*/
+const REWRITE_INDEX_CODE = `
+function handler(event) {
+  var request = event.request;
+  var uri = request.uri;
+  var lastSegment = uri.substring(uri.lastIndexOf('/') + 1);
+  if (lastSegment.indexOf('.') === -1) {
+    request.uri = lastSegment === '' ? uri + 'index.html' : uri + '/index.html';
+  }
+  return request;
+}
+`;
+
 export class InfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
@@ -61,6 +96,47 @@ export class InfraStack extends cdk.Stack {
       ],
     });
 
+    // --- Brickwords, served at https://bhaviktanna.dev/brickwords ---
+    //
+    // Two behaviours, not one: the path pattern '/brickwords/*' does NOT match
+    // '/brickwords', which would otherwise fall through to defaultBehavior and
+    // serve the CV. Both are more specific than the default, so they take
+    // precedence over it.
+    //
+    // The game's own stack writes the bucket policy granting this distribution
+    // read access. withOriginAccessControl creates the OAC here but cannot
+    // update an imported bucket's policy, and may warn as much — that is
+    // expected, not a failure.
+    // fromBucketName assumes the bucket sits in THIS stack's region when it
+    // builds the origin domain name, so the brickwords stack has to deploy to
+    // the same region as this one. Both default to us-east-1.
+    const gameBucket = s3.Bucket.fromBucketName(this, 'BrickwordsBucket', GAME_BUCKET_NAME);
+
+    const rewriteIndex = new cloudfront.Function(this, 'BrickwordsRewriteIndex', {
+      code: cloudfront.FunctionCode.fromInline(REWRITE_INDEX_CODE),
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      comment: `Resolve /${GAME_PATH} and /${GAME_PATH}/ to /${GAME_PATH}/index.html`,
+    });
+
+    const gameOrigin = origins.S3BucketOrigin.withOriginAccessControl(gameBucket);
+    const gameBehavior: cloudfront.AddBehaviorOptions = {
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+      compress: true,
+      functionAssociations: [
+        {
+          function: rewriteIndex,
+          eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+        },
+      ],
+    };
+
+    distribution.addBehavior(`/${GAME_PATH}`, gameOrigin, gameBehavior);
+    distribution.addBehavior(`/${GAME_PATH}/*`, gameOrigin, gameBehavior);
+
+    // Untouched by the above: this deploys the CV into the CV's own bucket.
+    // The game lives in a separate bucket, so this deployment's pruning can
+    // never reach it.
     new s3deploy.BucketDeployment(this, 'DeploySite', {
       sources: [s3deploy.Source.asset(path.join(__dirname, '..', '..', 'app', 'dist'))],
       destinationBucket: siteBucket,
