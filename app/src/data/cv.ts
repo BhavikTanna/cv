@@ -139,3 +139,22 @@ export const education: EducationEntry[] = [
     dates: '2003 - 2006',
   },
 ]
+
+export type WritingEntry = {
+  title: string
+  publication: string
+  date: string
+  summary: string
+  url: string
+}
+
+export const writing: WritingEntry[] = [
+  {
+    title: 'Backstage @ Dunelm',
+    publication: 'Dunelm Engineering',
+    date: 'May 2024',
+    summary:
+      "How Dunelm implemented Spotify's open-source Backstage.io as a developer portal to help teams manage hybrid work complexity and discover services across a 215+ microservice architecture.",
+    url: 'https://engineering.dunelm.com/backstage-dunelm-03ebe2cd35b9',
+  },
+]

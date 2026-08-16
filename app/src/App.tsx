@@ -1,6 +1,7 @@
 import { ExperienceTimeline } from './components/ExperienceTimeline'
+import { MobileSectionNav } from './components/MobileSectionNav'
 import profilePhoto from './assets/profile.jpg'
-import { education, profile, skillGroups, topSkills } from './data/cv'
+import { education, profile, skillGroups, topSkills, writing } from './data/cv'
 
 function MailIcon() {
   return (
@@ -64,6 +65,8 @@ function App() {
   return (
     <div className="min-h-screen bg-white text-gray-700 dark:bg-gray-950 dark:text-gray-300">
       <div className="mx-auto max-w-5xl px-6 py-16 sm:px-8 lg:flex lg:items-start lg:gap-16">
+        <MobileSectionNav />
+
         <aside className="mb-12 lg:sticky lg:top-16 lg:mb-0 lg:w-64 lg:shrink-0">
           <img
             src={profilePhoto}
@@ -117,7 +120,7 @@ function App() {
             Download CV (PDF)
           </a>
 
-          <div className="mt-10 space-y-5">
+          <div id="skills" className="mt-10 scroll-mt-20 space-y-5">
             <h2 className="text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
               Skills & Technologies
             </h2>
@@ -137,14 +140,14 @@ function App() {
         <main className="min-w-0 flex-1">
           <p className="mb-12 text-lg leading-relaxed text-gray-600 dark:text-gray-300">{profile.summary}</p>
 
-          <section className="mb-12">
+          <section id="experience" className="mb-12 scroll-mt-20">
             <h2 className="mb-6 text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
               Experience
             </h2>
             <ExperienceTimeline />
           </section>
 
-          <section>
+          <section id="education" className="mb-12 scroll-mt-20">
             <h2 className="mb-6 text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
               Education
             </h2>
@@ -156,6 +159,30 @@ function App() {
                 </div>
                 <p className="text-sm text-gray-500 dark:text-gray-400">{entry.qualification}</p>
               </div>
+            ))}
+          </section>
+
+          <section id="writing" className="scroll-mt-20">
+            <h2 className="mb-6 text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
+              Writing
+            </h2>
+            {writing.map((post) => (
+              <a
+                key={post.url}
+                href={post.url}
+                target="_blank"
+                rel="noreferrer"
+                className="group block border-l-2 border-gray-200 pl-5 dark:border-gray-800"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h3 className="text-lg font-semibold text-gray-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-400">
+                    {post.title}
+                  </h3>
+                  <span className="text-sm text-gray-400 dark:text-gray-500">{post.date}</span>
+                </div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{post.publication}</p>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{post.summary}</p>
+              </a>
             ))}
           </section>
         </main>
