@@ -1,0 +1,84 @@
+# Checks every push and pull request; deploys bhaviktanna.dev on pushes to main.
+#
+# AWS access uses GitHub's OIDC tokens, not stored keys: the deploy job trades
+# its token for an hour of credentials on the role GitHubDeployStack creates,
+# which trusts only this repository's main branch. See DEPLOY.md for the
+# one-off setup.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Nothing gets write access unless a job asks for it.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Before setup-node, so its Yarn cache step finds Yarn 4 (pinned by
+      # packageManager in package.json) rather than the runner's Yarn 1.
+      - run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - run: yarn install --immutable
+
+      # Lint, infra typecheck, all tests (CV, game, infra) and both builds.
+      - run: yarn check
+
+  deploy:
+    name: Deploy to AWS
+    needs: check
+    # Only pushes to main (or a manual run on main). Pull requests, including
+    # ones from forks of this public repo, never reach this job; and if one
+    # did, AWS would refuse its token, whose subject is not main.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # to request the OIDC token AWS trusts
+    # One deploy at a time, and never cancel one halfway through: a
+    # CloudFormation update interrupted mid-flight is slow to recover.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - run: yarn install --immutable
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # A repository variable, not a secret: a role ARN grants nothing on
+          # its own, the trust policy is what decides who may assume it.
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: github-${{ github.run_id }}
+
+      - run: yarn build
+
+      # --ci for log-friendly output; approval is off because nobody is there
+      # to answer. IAM or security changes to the stack are reviewed where
+      # they are made: in the code that reaches main. Run `yarn diff` locally
+      # before pushing anything that touches infra/.
+      - run: yarn workspace cv-infra cdk deploy CvInfraStack --ci --require-approval never

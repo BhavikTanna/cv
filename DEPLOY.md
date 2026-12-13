@@ -2,8 +2,12 @@
 
 Both sites — the CV at `bhaviktanna.dev` and Brickwords at
 `bhaviktanna.dev/brickwords` — ship together as one AWS CDK stack,
-`CvInfraStack`, with one command. This guide covers the one-off setup, the
-routine deploy, checking it worked, and getting back to a known-good version.
+`CvInfraStack`.
+
+**Normally you don't deploy by hand.** Pushing to `main` on GitHub runs the
+[CI/CD pipeline](#automatic-deploys-github-actions), which checks everything
+and deploys. The manual steps further down are for the one-off setup, for
+previewing infrastructure changes, and for when GitHub is unavailable.
 
 For *why* the infrastructure is wired the way it is, see
 [How it is wired](README.md#how-it-is-wired) in the README.
@@ -25,6 +29,74 @@ All of it lives in [infra/lib/infra-stack.ts](infra/lib/infra-stack.ts), in
 
 The Route 53 **hosted zone** for `bhaviktanna.dev` is *not* created by the
 stack. It must already exist in the account, and the stack looks it up.
+
+## Automatic deploys (GitHub Actions)
+
+The workflow is [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
+
+| Trigger                         | What runs                                                     |
+| ------------------------------- | ------------------------------------------------------------- |
+| Pull request (any branch)       | Lint, infra typecheck, all tests and both builds. No AWS access. |
+| Push to `main`                  | The same checks, then a deploy of `CvInfraStack` if they pass. |
+| Run workflow button, on `main`  | The same as a push, without needing a new commit.             |
+
+GitHub holds **no AWS keys**. Each deploy run asks GitHub for a short-lived
+OIDC token, and AWS swaps it for one hour of credentials on a role that trusts
+only this repository's `main` branch. That role can do nothing except use the
+roles `cdk bootstrap` created. It is defined in
+[infra/lib/github-deploy-stack.ts](infra/lib/github-deploy-stack.ts), with
+tests that fail if its trust is ever widened.
+
+Deploys run one at a time, and a running deploy is never cancelled by a newer
+push; the newer one waits its turn.
+
+### Setting it up (once)
+
+Do these after the [manual one-off setup](#one-off-setup) below, signed in to
+the AWS account as in [step 3](#3-sign-in-to-aws).
+
+1. **Create GitHub's access to AWS.** This stack is deployed by hand, never by
+   the pipeline, so the pipeline can't change who it trusts:
+
+   ```bash
+   yarn cdk deploy GitHubDeployStack
+   ```
+
+   It prints a `DeployRoleArn` output. If the account already has a GitHub
+   OIDC provider (from another project), the deploy fails saying so; pass its
+   ARN instead and the stack will reuse it:
+
+   ```bash
+   yarn cdk deploy GitHubDeployStack -c githubOidcProviderArn=arn:aws:iam::<account>:oidc-provider/token.actions.githubusercontent.com
+   ```
+
+2. **Tell the workflow which role to use.** In the repository on GitHub, go
+   to **Settings → Secrets and variables → Actions → Variables** and add
+   `AWS_DEPLOY_ROLE_ARN` with the `DeployRoleArn` value. Or from a terminal:
+
+   ```bash
+   gh variable set AWS_DEPLOY_ROLE_ARN --repo BhavikTanna/cv --body "<DeployRoleArn>"
+   ```
+
+   It is a *variable*, not a secret: a role ARN grants nothing by itself.
+
+3. **Push to `main`**, or open **Actions → CI/CD → Run workflow**. Watch the
+   run in the repository's **Actions** tab.
+
+Recommended: protect `main` (**Settings → Branches**) so changes arrive by pull
+request and the check job must pass first. Every merge to `main` is a deploy.
+
+### When the pipeline fails
+
+| Where                         | Likely cause and fix                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| `yarn install --immutable`    | `yarn.lock` is out of date. Run `yarn install` locally and commit the lockfile.      |
+| `yarn check`                  | A lint error, failing test or broken build. Run `yarn check` locally to reproduce.   |
+| Configure AWS credentials: `Not authorized to perform sts:AssumeRoleWithWebIdentity` | `AWS_DEPLOY_ROLE_ARN` is missing or wrong, or the run is not on `main`. |
+| `cdk deploy`: `current credentials could not be used to assume ... cdk-hnb659fds-...` | The account is not bootstrapped, or was bootstrapped with a custom qualifier. |
+
+To get back to a known-good version, revert the bad commit on `main`; the
+pipeline deploys the revert like any other push.
 
 ## One-off setup
 
@@ -172,8 +244,9 @@ If `/brickwords` shows the CV instead of the game, see
 
 ## Rolling back
 
-The buckets are not versioned, so a rollback is a redeploy of an earlier
-commit. With a clean working tree:
+With the pipeline set up, revert the bad commit on `main` and let it deploy.
+By hand: the buckets are not versioned, so a rollback is a redeploy of an
+earlier commit. With a clean working tree:
 
 ```bash
 git checkout <good-commit>
@@ -194,7 +267,7 @@ git switch main
 | `Unable to resolve AWS account to use`                     | Not signed in, or the SSO session expired. Repeat [step 3](#3-sign-in-to-aws).        |
 | `This stack uses assets, so the toolkit stack must be deployed` | The account or region is not bootstrapped. Run `yarn cdk bootstrap`.           |
 | Certificate error, or the stack appears in another region  | The profile's region is not us-east-1. `export AWS_REGION=us-east-1` and redeploy.   |
-| Hosted zone lookup fails                                   | Wrong account, or the zone does not exist yet. The lookup is cached in `infra/cdk.context.json`; keep that file committed. |
+| Hosted zone lookup fails                                   | Wrong account, or the zone does not exist yet. The result is cached locally in `infra/cdk.context.json` (git-ignored: the repo is public and it holds account details); delete that file to force a fresh lookup. |
 | Deploy succeeds but the old site still shows               | The invalidation is still running; it usually clears within a few minutes.          |
 | `/brickwords` serves the CV                                | See [the README check](README.md#if-brickwords-ever-serves-the-cv).                  |
 
@@ -204,5 +277,11 @@ This deletes the distribution, both buckets **and everything in them**, the
 certificate, the DNS records and the budget. The hosted zone stays.
 
 ```bash
-yarn cdk destroy
+yarn cdk destroy CvInfraStack
+```
+
+To also remove GitHub's access to the account:
+
+```bash
+yarn cdk destroy GitHubDeployStack
 ```

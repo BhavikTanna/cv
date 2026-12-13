@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "scripts": {
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
     "watch": "tsc -w",
     "cdk": "cdk",
     "synth": "cdk synth",
-    "diff": "cdk diff",
-    "deploy": "cdk deploy",
+    "diff": "cdk diff CvInfraStack",
+    "deploy": "cdk deploy CvInfraStack",
     "test": "vitest run",
     "test:watch": "vitest"
   },

@@ -27,7 +27,7 @@ One install covers all three workspaces.
 | `yarn build`            | Build both apps                                  |
 | `yarn test`             | Tests for both apps and the infra                |
 | `yarn lint`             | oxlint over both apps                            |
-| `yarn check`            | lint + test + build                              |
+| `yarn check`            | lint + infra typecheck + test + build (what CI runs) |
 | `yarn diff`             | Build, then show what a deploy would change      |
 | `yarn deploy`           | Build both and deploy the stack                  |
 
@@ -37,8 +37,13 @@ at.
 
 ## Deploy
 
-**Step-by-step guide: [DEPLOY.md](DEPLOY.md)** — setup, deploying, checking it
-worked, rolling back and troubleshooting. The short version:
+Pushes to `main` deploy automatically through GitHub Actions
+([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)); pull requests
+are linted, tested and built.
+
+**Step-by-step guide: [DEPLOY.md](DEPLOY.md)** — the pipeline's one-off setup,
+deploying by hand, checking it worked, rolling back and troubleshooting. The
+short version of a manual deploy:
 
 One stack deploys both sites. Requires AWS credentials, and for a new
 account/region a one-off bootstrap:
