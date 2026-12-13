@@ -4,8 +4,20 @@
     {
       "name": "cv-app-dev",
       "runtimeExecutable": "yarn",
-      "runtimeArgs": ["workspace", "cv-app", "dev"],
+      "runtimeArgs": [
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "brickwords-dev",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": [
+        "workspace",
+        "brickwords-app",
+        "dev"
+      ],
+      "port": 5174
     }
   ]
 }

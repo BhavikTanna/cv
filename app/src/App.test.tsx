@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import App from './App'
-import { education, profile, skillGroups, topSkills, writing } from './data/cv'
+import { education, profile, projects, skillGroups, topSkills, writing } from './data/cv'
 
 describe('App', () => {
   it('renders the name, title and location', () => {
@@ -48,9 +48,12 @@ describe('App', () => {
 
   it('renders every skill group and a sample of its items', () => {
     render(<App />)
+    // Scoped to the Skills aside: several of these technologies also appear as
+    // tags on a project, so an unscoped query matches more than one node.
+    const skills = within(document.getElementById('skills') as HTMLElement)
     for (const group of skillGroups) {
-      expect(screen.getByText(group.label)).toBeInTheDocument()
-      expect(screen.getByText(group.items[0])).toBeInTheDocument()
+      expect(skills.getByText(group.label)).toBeInTheDocument()
+      expect(skills.getByText(group.items[0])).toBeInTheDocument()
     }
   })
 
@@ -59,6 +62,41 @@ describe('App', () => {
     for (const entry of education) {
       expect(screen.getByText(entry.school)).toBeInTheDocument()
       expect(screen.getByText(entry.qualification)).toBeInTheDocument()
+    }
+  })
+
+  it('renders each project as a link to where it is hosted', () => {
+    render(<App />)
+    for (const project of projects) {
+      const link = screen.getByRole('link', { name: new RegExp(project.name) })
+      expect(link).toHaveAttribute('href', project.url)
+      expect(screen.getByText(project.summary)).toBeInTheDocument()
+    }
+  })
+
+  it('keeps same-origin project links in this tab and sends external ones away', () => {
+    render(<App />)
+    for (const project of projects) {
+      const link = screen.getByRole('link', { name: new RegExp(project.name) })
+      if (project.url.startsWith('http')) {
+        expect(link).toHaveAttribute('target', '_blank')
+        // Without noreferrer a new tab can reach back via window.opener.
+        expect(link).toHaveAttribute('rel', 'noreferrer')
+      } else {
+        expect(link).not.toHaveAttribute('target')
+      }
+    }
+  })
+
+  it('tags each project with the technologies it was built with', () => {
+    render(<App />)
+    // Scoped for the same reason as the skills test, in reverse.
+    const section = within(document.getElementById('projects') as HTMLElement)
+    for (const project of projects) {
+      expect(project.tech.length).toBeGreaterThan(0)
+      for (const item of project.tech) {
+        expect(section.getByText(item)).toBeInTheDocument()
+      }
     }
   })
 

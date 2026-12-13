@@ -1,0 +1,189 @@
+@import 'tailwindcss';
+
+/*
+  Short viewports (small phones, and any phone in landscape) cannot afford the
+  full-size chrome — every pixel spent above the board comes straight out of the
+  tile size. `short:` trims it.
+*/
+@custom-variant short (@media (max-height: 700px));
+
+/*
+  Shares its palette and type with the CV at the site root, so the game reads as
+  part of the same site: drafting paper, graphite ink, and hi-vis yellow as the
+  one accent (solved rows, progress, the win). Dark mode follows the system.
+*/
+:root {
+  --cell: 44px;
+  --paper: #f3f4ef;
+  --paper-sunk: #e7e9e2;
+  --ink: #1e2422;
+  --graphite: #59615d;
+  --rule: #d3d8d0;
+  --hivis: #f5c400;
+  --on-hivis: #1e2422;
+  --danger: #c63d3d;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1a1f1d;
+    --paper-sunk: #141816;
+    --ink: #e7eae4;
+    --graphite: #a0a8a3;
+    --rule: #323a37;
+    --danger: #ff7a6b;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-rule: var(--rule);
+  --color-hivis: var(--hivis);
+  --color-on-hivis: var(--on-hivis);
+  --color-danger: var(--danger);
+  --font-display: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Source Serif 4', ui-serif, Georgia, serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  /* Dragging pieces on touch must not scroll or long-press-select the page. */
+  overscroll-behavior: none;
+}
+
+::selection {
+  background: var(--hivis);
+  color: var(--on-hivis);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Applied to the whole document while a piece is being dragged. */
+body.dragging {
+  touch-action: none;
+  user-select: none;
+  cursor: grabbing;
+}
+
+/*
+  Board and tray must both stay on screen, so the app is a fixed-height grid
+  rather than a scrolling page. Named areas let the board sit *above* the
+  controls when stacked and *beside* them when the viewport is too short to
+  stack — the same DOM order either way.
+*/
+.game-layout {
+  display: grid;
+  height: 100dvh;
+  overflow: hidden;
+  grid-template-areas: 'header' 'clue' 'board' 'controls' 'tray';
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  /*
+    Explicit, and floored at 0: an implicit `auto` column is sized by its widest
+    item's max-content, and the tray's brick rail is arbitrarily long. That would
+    stretch the whole grid past the viewport and push the board off screen.
+  */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Same reason: every area must be allowed to be narrower than its content. */
+.game-header,
+.game-clue,
+.game-board,
+.game-controls,
+.game-tray {
+  min-width: 0;
+}
+
+/* Landscape phones: no vertical room for a stack, so go side by side. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .game-layout {
+    grid-template-areas:
+      'board header'
+      'board clue'
+      'board controls'
+      'board tray';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 23rem);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+}
+
+.game-header {
+  grid-area: header;
+}
+.game-clue {
+  grid-area: clue;
+}
+.game-board {
+  grid-area: board;
+}
+.game-controls {
+  grid-area: controls;
+}
+.game-tray {
+  grid-area: tray;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes solved-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-pop {
+  animation: pop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.solved-row {
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 45%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: solved-sweep 1.1s ease-out 1;
+}
+
+/* Last, so it beats the animation rules above. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop,
+  .solved-row {
+    animation: none;
+  }
+}

@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react'
 import { ExperienceTimeline } from './components/ExperienceTimeline'
 import { MobileSectionNav } from './components/MobileSectionNav'
 import profilePhoto from './assets/profile.jpg'
-import { education, profile, skillGroups, topSkills, writing } from './data/cv'
+import { education, profile, projects, skillGroups, topSkills, writing } from './data/cv'
 
 function MailIcon() {
   return (
@@ -45,147 +46,162 @@ function LocationIcon() {
   )
 }
 
-function Pill({ children }: { children: string }) {
+function InlineList({ items, className = '' }: { items: string[]; className?: string }) {
   return (
-    <span className="rounded-full bg-indigo-600/10 px-3 py-1 text-sm text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
-      {children}
-    </span>
+    <ul className={`inline-list ${className}`}>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
   )
 }
 
-function Tag({ children }: { children: string }) {
+const contactLink =
+  'inline-flex items-center gap-2 underline decoration-rule decoration-2 underline-offset-4 transition-colors hover:decoration-hivis'
+
+function Entry({ title, date, subtitle, children }: { title: string; date: string; subtitle: string; children?: ReactNode }) {
   return (
-    <span className="inline-block rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h3 className="font-display text-[1.375rem] leading-tight font-bold text-ink decoration-hivis decoration-[3px] underline-offset-[5px] [font-stretch:87.5%] group-hover:underline">
+          {title}
+        </h3>
+        <span className="font-display text-sm text-graphite tabular-nums">{date}</span>
+      </div>
+      <p className="mt-1 font-display text-[0.9375rem] font-medium text-ink">{subtitle}</p>
       {children}
-    </span>
+    </>
   )
 }
 
 function App() {
   return (
-    <div className="min-h-screen bg-white text-gray-700 dark:bg-gray-950 dark:text-gray-300">
-      <div className="mx-auto max-w-5xl px-6 py-16 sm:px-8 lg:flex lg:items-start lg:gap-16">
+    <div className="min-h-screen bg-paper text-ink">
+      <div className="mx-auto max-w-[110rem] px-5 sm:px-8 lg:px-12">
+        <header className="pt-10 pb-10 sm:pt-16 lg:pb-14">
+          <h1 className="type-name text-ink">{profile.name}</h1>
+
+          <div className="mt-7 flex flex-col gap-7 lg:mt-9 lg:flex-row lg:items-end lg:justify-between">
+            <div className="font-display">
+              <p className="text-2xl font-semibold text-ink [font-stretch:87.5%] sm:text-[1.75rem]">{profile.title}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-graphite">
+                <LocationIcon />
+                <span>{profile.location}</span>
+              </p>
+              <InlineList items={topSkills} className="mt-3 text-[0.9375rem] text-graphite" />
+            </div>
+
+            <div className="flex flex-col gap-4 font-display text-[0.9375rem] lg:items-end">
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <a href={`mailto:${profile.email}`} className={contactLink}>
+                  <MailIcon />
+                  {profile.email}
+                </a>
+                <a href={profile.linkedin} target="_blank" rel="noreferrer" className={contactLink}>
+                  <LinkedInIcon />
+                  LinkedIn
+                </a>
+                <a href={profile.github} target="_blank" rel="noreferrer" className={contactLink}>
+                  <GitHubIcon />
+                  GitHub
+                </a>
+              </div>
+              <a
+                href="/bhavik-tanna-cv.pdf"
+                download
+                className="inline-flex items-center gap-2 self-start rounded-[3px] bg-ink px-4 py-2.5 font-semibold text-paper transition-colors hover:bg-hivis hover:text-on-hivis lg:self-auto"
+              >
+                <DownloadIcon />
+                Download CV (PDF)
+              </a>
+            </div>
+          </div>
+        </header>
+
         <MobileSectionNav />
 
-        <aside className="mb-12 lg:sticky lg:top-16 lg:mb-0 lg:w-64 lg:shrink-0">
-          <img
-            src={profilePhoto}
-            alt={profile.name}
-            className="h-24 w-24 rounded-full object-cover ring-1 ring-gray-200 dark:ring-gray-800"
-          />
-          <h1 className="mt-4 text-4xl font-bold tracking-tight text-gray-900 dark:text-white">{profile.name}</h1>
-          <p className="mt-2 text-lg text-indigo-600 dark:text-indigo-400">{profile.title}</p>
-
-          <div className="mt-4 flex flex-col gap-y-2 text-sm text-gray-500 dark:text-gray-400">
-            <span className="flex items-center gap-1.5">
-              <LocationIcon />
-              {profile.location}
-            </span>
-            <a href={`mailto:${profile.email}`} className="flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400">
-              <MailIcon />
-              {profile.email}
-            </a>
-            <a
-              href={profile.linkedin}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400"
-            >
-              <LinkedInIcon />
-              LinkedIn
-            </a>
-            <a
-              href={profile.github}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400"
-            >
-              <GitHubIcon />
-              GitHub
-            </a>
+        <main>
+          <div className="cv-section">
+            <img
+              src={profilePhoto}
+              alt={profile.name}
+              className="h-24 w-24 rounded-[4px] object-cover lg:h-44 lg:w-44 lg:self-center"
+            />
+            <p className="text-xl leading-[1.55] lg:self-center text-ink sm:text-[1.3125rem]">{profile.summary}</p>
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            {topSkills.map((skill) => (
-              <Pill key={skill}>{skill}</Pill>
-            ))}
-          </div>
-
-          <a
-            href="/bhavik-tanna-cv.pdf"
-            download
-            className="mt-5 inline-flex items-center gap-2 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-          >
-            <DownloadIcon />
-            Download CV (PDF)
-          </a>
-
-          <div id="skills" className="mt-10 scroll-mt-20 space-y-5">
-            <h2 className="text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
-              Skills & Technologies
-            </h2>
-            {skillGroups.map((group) => (
-              <div key={group.label}>
-                <h3 className="mb-2 text-xs font-medium text-gray-900 dark:text-white">{group.label}</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {group.items.map((item) => (
-                    <Tag key={item}>{item}</Tag>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        <main className="min-w-0 flex-1">
-          <p className="mb-12 text-lg leading-relaxed text-gray-600 dark:text-gray-300">{profile.summary}</p>
-
-          <section id="experience" className="mb-12 scroll-mt-20">
-            <h2 className="mb-6 text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
-              Experience
-            </h2>
+          <section id="experience" className="cv-section">
+            <h2 className="cv-section-title">Experience</h2>
             <ExperienceTimeline />
           </section>
 
-          <section id="education" className="mb-12 scroll-mt-20">
-            <h2 className="mb-6 text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
-              Education
-            </h2>
-            {education.map((entry) => (
-              <div key={entry.school} className="border-l-2 border-gray-200 pl-5 dark:border-gray-800">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{entry.school}</h3>
-                  <span className="text-sm text-gray-400 dark:text-gray-500">{entry.dates}</span>
-                </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{entry.qualification}</p>
-              </div>
-            ))}
+          {/*
+            Sits directly after Experience because it is the evidence for the
+            summary's "I stay hands-on" claim, which matters more here than
+            Education does at this point in a career.
+          */}
+          <section id="projects" className="cv-section">
+            <h2 className="cv-section-title">Projects</h2>
+            <div className="space-y-10">
+              {projects.map((project) => {
+                // Brickwords is served from a path on this same domain, so it
+                // should not open in a new tab the way an external link does.
+                const isExternal = project.url.startsWith('http')
+                return (
+                  <a
+                    key={project.url}
+                    href={project.url}
+                    {...(isExternal ? { target: '_blank', rel: 'noreferrer' } : {})}
+                    className="group block"
+                  >
+                    <Entry title={project.name} date={project.date} subtitle={project.tagline}>
+                      <p className="mt-3">{project.summary}</p>
+                      <InlineList items={project.tech} className="mt-3 font-display text-[0.9375rem] text-graphite" />
+                    </Entry>
+                  </a>
+                )
+              })}
+            </div>
           </section>
 
-          <section id="writing" className="scroll-mt-20">
-            <h2 className="mb-6 text-sm font-semibold tracking-widest text-gray-400 uppercase dark:text-gray-500">
-              Writing
-            </h2>
-            {writing.map((post) => (
-              <a
-                key={post.url}
-                href={post.url}
-                target="_blank"
-                rel="noreferrer"
-                className="group block border-l-2 border-gray-200 pl-5 dark:border-gray-800"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h3 className="text-lg font-semibold text-gray-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-400">
-                    {post.title}
-                  </h3>
-                  <span className="text-sm text-gray-400 dark:text-gray-500">{post.date}</span>
+          <section id="skills" className="cv-section">
+            <h2 className="cv-section-title">Skills</h2>
+            <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-y-6">
+              {skillGroups.map((group) => (
+                <div key={group.label} className="contents">
+                  <dt className="mt-3 font-display font-semibold text-ink first:mt-0 sm:mt-0">{group.label}</dt>
+                  <dd>
+                    <InlineList items={group.items} />
+                  </dd>
                 </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{post.publication}</p>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{post.summary}</p>
-              </a>
-            ))}
+              ))}
+            </dl>
+          </section>
+
+          <section id="writing" className="cv-section">
+            <h2 className="cv-section-title">Writing</h2>
+            <div className="space-y-10">
+              {writing.map((post) => (
+                <a key={post.url} href={post.url} target="_blank" rel="noreferrer" className="group block">
+                  <Entry title={post.title} date={post.date} subtitle={post.publication}>
+                    <p className="mt-3">{post.summary}</p>
+                  </Entry>
+                </a>
+              ))}
+            </div>
+          </section>
+
+          <section id="education" className="cv-section">
+            <h2 className="cv-section-title">Education</h2>
+            <div>
+              {education.map((entry) => (
+                <Entry key={entry.school} title={entry.school} date={entry.dates} subtitle={entry.qualification} />
+              ))}
+            </div>
           </section>
         </main>
+
+        <div className="h-16" />
       </div>
     </div>
   )

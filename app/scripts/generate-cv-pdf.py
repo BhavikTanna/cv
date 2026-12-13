@@ -1,48 +1,89 @@
 # Generates public/bhavik-tanna-cv.pdf. Requires: pip install reportlab
-# The content here is a hand-kept copy of src/data/cv.ts — update both when the CV changes.
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import mm
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, HRFlowable, KeepTogether
-)
-from reportlab.pdfgen import canvas as canvas_mod
+#
+# The content here is a hand-kept copy of src/data/cv.ts: update both when the
+# CV changes. The PDF is deliberately shorter than the site (bullets tightened,
+# pre-2019 roles condensed to a line, mirroring their collapsed state online).
+#
+# The design follows the site: drafting-paper palette with hi-vis yellow as the
+# single accent, Archivo for headings and Source Serif for reading text, and a
+# small to-scale career bar. Static font files and their licences are in
+# scripts/fonts/ (SIL Open Font License, which permits embedding).
 import os
+from datetime import date
 
-INDIGO = "#4338ca"
-GRAY_900 = "#111827"
-GRAY_600 = "#4b5563"
-GRAY_400 = "#9ca3af"
+from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas as canvas_mod
+from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+FONT_DIR = os.path.join(SCRIPT_DIR, "fonts")
 OUT_PATH = os.path.join(SCRIPT_DIR, "..", "public", "bhavik-tanna-cv.pdf")
 
-styles = {
-    "name": ParagraphStyle("name", fontName="Helvetica-Bold", fontSize=22, leading=24, textColor=GRAY_900, spaceAfter=2),
-    "title": ParagraphStyle("title", fontName="Helvetica", fontSize=13, leading=16, textColor=INDIGO, spaceAfter=6),
-    "contact": ParagraphStyle("contact", fontName="Helvetica", fontSize=9.5, leading=13, textColor=GRAY_600, spaceAfter=10),
-    "section": ParagraphStyle("section", fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=GRAY_400,
-                               spaceBefore=12, spaceAfter=6, tracking=1),
-    "role": ParagraphStyle("role", fontName="Helvetica-Bold", fontSize=11, leading=13, textColor=GRAY_900),
-    "roleDates": ParagraphStyle("roleDates", fontName="Helvetica", fontSize=9, leading=13, textColor=GRAY_400, alignment=2),
-    "company": ParagraphStyle("company", fontName="Helvetica", fontSize=9.5, leading=13, textColor=GRAY_600, spaceAfter=4),
-    "bullet": ParagraphStyle("bullet", fontName="Helvetica", fontSize=9.3, leading=12.6, textColor="#1f2937",
-                              leftIndent=12, bulletIndent=0, spaceAfter=3),
-    "summary": ParagraphStyle("summary", fontName="Helvetica", fontSize=9.3, leading=12.6, textColor="#1f2937", spaceAfter=2),
-    "bio": ParagraphStyle("bio", fontName="Helvetica", fontSize=9.8, leading=14, textColor="#1f2937", spaceBefore=8, spaceAfter=4),
-    "skillLabel": ParagraphStyle("skillLabel", fontName="Helvetica-Bold", fontSize=9.3, leading=13, textColor=GRAY_900),
-    "skillItems": ParagraphStyle("skillItems", fontName="Helvetica", fontSize=9.3, leading=13, textColor=GRAY_600, spaceAfter=5),
-    "eduSchool": ParagraphStyle("eduSchool", fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=GRAY_900),
-    "eduQual": ParagraphStyle("eduQual", fontName="Helvetica", fontSize=9.3, leading=13, textColor=GRAY_600),
+# --- Design tokens, matching src/index.css -----------------------------------
+
+INK = HexColor("#1e2422")
+GRAPHITE = HexColor("#59615d")
+RULE = HexColor("#d3d8d0")
+HIVIS = HexColor("#f5c400")
+
+FONTS = {
+    "Name": "ArchivoExtraCondensed-ExtraBold.ttf",
+    "Heading": "ArchivoSemiCondensed-SemiBold.ttf",
+    "Sans": "Archivo-Regular.ttf",
+    "SansMedium": "Archivo-Medium.ttf",
+    "SansSemiBold": "Archivo-SemiBold.ttf",
+    "Serif": "SourceSerif4SmText-Regular.ttf",
 }
+for font_name, file_name in FONTS.items():
+    pdfmetrics.registerFont(TTFont(font_name, os.path.join(FONT_DIR, file_name)))
+
+MARGIN = 17 * mm
+FRAME_PADDING = 6  # reportlab's default Frame padding, in pt
+PAGE_W, PAGE_H = A4
+CONTENT_W = PAGE_W - 2 * MARGIN
+# Section titles sit in a left column, as on the site at desktop width.
+LABEL_W = 30 * mm
+BODY_W = CONTENT_W - LABEL_W
+
+
+def style(name, **kw):
+    base = dict(fontName="Sans", fontSize=9, leading=12.5, textColor=INK)
+    base.update(kw)
+    return ParagraphStyle(name, **base)
+
+
+S = {
+    "name": style("name", fontName="Name", fontSize=36, leading=34, spaceAfter=4),
+    "title": style("title", fontName="Heading", fontSize=14, leading=17),
+    "meta": style("meta", textColor=GRAPHITE),
+    "contact": style("contact", alignment=2, leading=13),
+    "summary": style("summary", fontName="Serif", fontSize=10, leading=14),
+    "section": style("section", fontName="Heading", fontSize=12.5, leading=15),
+    "role": style("role", fontName="Heading", fontSize=11, leading=13.5),
+    "dates": style("dates", fontSize=8.5, leading=11, textColor=GRAPHITE, alignment=2),
+    "company": style("company", fontName="SansMedium", fontSize=9, leading=12, spaceAfter=3),
+    "body": style("body", fontName="Serif", fontSize=9, leading=12.3),
+    "bullet": style("bullet", fontName="Serif", fontSize=9, leading=12.3, leftIndent=10, bulletIndent=1, bulletFontName="Sans", bulletColor=GRAPHITE),
+    "tech": style("tech", fontSize=8.5, leading=11.5, textColor=GRAPHITE, spaceBefore=3),
+    "skillLabel": style("skillLabel", fontName="SansSemiBold", fontSize=8.8, leading=12.3),
+}
+
+# --- Content: a hand-kept copy of src/data/cv.ts ------------------------------
+
+SITE_URL = "https://bhaviktanna.dev"
 
 profile = {
     "name": "Bhavik Tanna",
     "title": "Principal Engineer",
     "location": "Hinckley, England, United Kingdom",
     "email": "tanna_bhavik@hotmail.co.uk",
-    "linkedin": "linkedin.com/in/bhavik-tanna-81a07b151",
     "linkedin_url": "https://www.linkedin.com/in/bhavik-tanna-81a07b151",
+    "github_url": "https://github.com/BhavikTanna",
     "summary": (
         "I'm a Principal Engineer with 19+ years building and leading software, from secure defence systems to "
         "high-scale, AWS-native retail platforms. Today I lead technical strategy and architecture for Dunelm's "
@@ -61,14 +102,17 @@ skill_groups = [
     ("Tools & Practice", "Git, JIRA, Confluence, CI/CD, Backstage.io, Auth0, Cursor (AI-assisted engineering)"),
 ]
 
-# Full detail for current roles; condensed one-line summaries for pre-2019 roles
-# (mirrors the collapsed-by-default treatment on the website).
-experience_full = [
+# Newest first, as on the site. `start`/`end` are (year, month) and drive the
+# career bar; end None means the role is ongoing. Roles with `summary` instead
+# of `bullets` are the condensed pre-2019 ones.
+experience = [
     {
         "role": "Principal Engineer",
         "company": "Dunelm",
-        "dates": "Nov 2022 - Present (3 yrs 10 mos)",
         "location": "Leicester",
+        "dates": "Nov 2022 to present",
+        "start": (2022, 11),
+        "end": None,
         "bullets": [
             "Provide strategic technical leadership across the Supply Chain area, partnering with the Principal Product Manager and Principal Delivery Lead to align engineering strategy, product outcomes and delivery across multiple teams and chapters.",
             "Lead three engineering teams, including line management of Tech Leads, with a focus on simplifying and evolving the supply chain technology landscape supporting integrations across 200+ suppliers and warehouses.",
@@ -82,8 +126,10 @@ experience_full = [
     {
         "role": "Tech Lead",
         "company": "Dunelm",
-        "dates": "Oct 2021 - Nov 2022 (1 yr 2 mos)",
         "location": "Leicester",
+        "dates": "Oct 2021 to Nov 2022",
+        "start": (2021, 10),
+        "end": (2022, 11),
         "bullets": [
             "Led the engineering team through new ways of working, enabling delivery of multiple outcomes in parallel while maintaining technical quality, alignment and visibility.",
             "Developed and mentored senior engineers by introducing informal Outcome Lead roles, providing technical leadership opportunities while retaining overall technical oversight.",
@@ -96,8 +142,10 @@ experience_full = [
     {
         "role": "Senior Software Engineer",
         "company": "Dunelm",
-        "dates": "May 2019 - Oct 2021 (2 yrs 6 mos)",
-        "location": "Leicester, Leicestershire, UK",
+        "location": "Leicester, Leicestershire, United Kingdom",
+        "dates": "May 2019 to Oct 2021",
+        "start": (2019, 5),
+        "end": (2021, 10),
         "bullets": [
             "Joined a new engineering team building a service to power the delivery proposition across Dunelm.com, shaping requirements, roadmap and delivery forecasts.",
             "Helped establish a continuous delivery approach using CI/CD and frequent iterative releases to reduce risk and gather feedback quickly.",
@@ -106,103 +154,297 @@ experience_full = [
             "Developed a React-based administration interface for delivery promises, using Auth0 for role-based access control.",
         ],
     },
-]
-
-experience_condensed = [
     {
         "role": "Senior Software Engineer",
         "company": "Infotec UK Ltd",
-        "dates": "Mar 2018 - May 2019 (1 yr 3 mos)",
         "location": "Ashby-De-La-Zouch",
-        "summary": "Took over a 3rd-party Vue.js/C# application; worked on an AWS deployment using Lambda, EC2, DynamoDB, S3, CloudFront, IoT and Cognito; moved the department to Git and JIRA.",
+        "dates": "Mar 2018 to May 2019",
+        "start": (2018, 3),
+        "end": (2019, 5),
+        "summary": "Took over a third-party Vue.js and C# application; worked on an AWS deployment using Lambda, EC2, DynamoDB, S3, CloudFront, IoT and Cognito; moved the department to Git and JIRA.",
     },
     {
         "role": "Senior Software Engineer",
         "company": "UTC Aerospace Systems",
-        "dates": "Oct 2011 - Feb 2018 (6 yrs 5 mos)",
         "location": "Great Malvern",
-        "summary": "Built Java (Spring Boot/MVC) and Go/Ember.js applications, including a distributed Elasticsearch cluster for geospatial search; administered SQL/NoSQL databases and Docker-based microservices.",
+        "dates": "Oct 2011 to Feb 2018",
+        "start": (2011, 10),
+        "end": (2018, 2),
+        "summary": "Built Java (Spring Boot and MVC) and Go with Ember.js applications, including a distributed Elasticsearch cluster for geospatial search; administered SQL and NoSQL databases and Docker-based microservices.",
     },
     {
         "role": "Software Engineer",
         "company": "Thales",
-        "dates": "Dec 2006 - Aug 2011 (4 yrs 9 mos)",
         "location": "Greater Leicester Area",
-        "summary": "Designed and developed secure on-premises C++ applications (frontend and backend) and embedded Ada83 applications.",
+        "dates": "Dec 2006 to Aug 2011",
+        "start": (2006, 12),
+        "end": (2011, 8),
+        "summary": "Designed and developed secure on-premises C++ applications, frontend and backend, and embedded Ada83 applications.",
+    },
+]
+
+projects = [
+    {
+        "name": "Brickwords",
+        "tagline": "Word puzzle game",
+        "date": "August 2026",
+        "summary": (
+            "Tetromino-shaped bricks each carry a letter per cell and slot into a grid so that every row spells a "
+            "word. What the words have in common is never stated; you get a cryptic clue instead. Puzzles are "
+            "generated by carving a finished grid into connected polyominoes from a seed, so each one is "
+            "reproducible from its id alone."
+        ),
+        "tech": "TypeScript, React, Tailwind, Vite, AWS CDK, S3, CloudFront",
+        "url": f"{SITE_URL}/brickwords/",
+    },
+]
+
+writing = [
+    {
+        "title": "Backstage @ Dunelm",
+        "publication": "Dunelm Engineering",
+        "date": "May 2024",
+        "summary": (
+            "How Dunelm implemented Spotify's open-source Backstage.io as a developer portal to help teams manage "
+            "hybrid work complexity and discover services across a 215+ microservice architecture."
+        ),
+        "url": "https://engineering.dunelm.com/backstage-dunelm-03ebe2cd35b9",
     },
 ]
 
 education = [
-    {"school": "University of Leeds", "qualification": "Bachelor's degree, Computing and Management Studies", "dates": "2003 - 2006"},
+    {"school": "University of Leeds", "qualification": "Bachelor's degree, Computing and Management Studies", "dates": "2003 to 2006"},
 ]
 
 
-def add_page_number(cnv: canvas_mod.Canvas, doc):
+# --- Building blocks -----------------------------------------------------------
+
+
+def esc(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def link(url, text=None, color="#1e2422"):
+    return f'<link href="{url}" color="{color}"><u>{esc(text or url)}</u></link>'
+
+
+def frac_year(ym):
+    year, month = ym
+    return year + (month - 1) / 12
+
+
+class CareerBar(Flowable):
+    """Every role to scale on one line, oldest left, as on the site. The current role is hi-vis."""
+
+    def __init__(self, width, jobs):
+        super().__init__()
+        self.width = width
+        self.height = 15 * mm
+        self.jobs = list(reversed(jobs))
+        today = date.today()
+        self.now = today.year + today.month / 12
+
+    def draw(self):
+        c = self.canv
+        spans = [(j, frac_year(j["start"]), self.now if j["end"] is None else frac_year(j["end"])) for j in self.jobs]
+        origin = int(min(s for _, s, _ in spans))
+        finish = max(e for _, _, e in spans)
+        x = lambda year: (year - origin) / (finish - origin) * self.width
+
+        bar_y, bar_h = 5.2 * mm, 4.2 * mm
+        for job, start, end in spans:
+            c.setFillColor(HIVIS if job["end"] is None else INK)
+            c.roundRect(x(start), bar_y, max(x(end) - x(start) - 1.2, 1), bar_h, 0.8, stroke=0, fill=1)
+
+        # One label per run of roles at the same employer, above the bar.
+        c.setFillColor(GRAPHITE)
+        c.setFont("SansMedium", 7)
+        groups = []
+        for job, start, end in spans:
+            if groups and groups[-1][0] == job["company"]:
+                groups[-1][2] = end
+            else:
+                groups.append([job["company"], start, end])
+        for company, start, end in groups:
+            label = {"UTC Aerospace Systems": "UTC Aerospace", "Infotec UK Ltd": "Infotec"}.get(company, company)
+            # A short stint (Infotec) is too narrow to label without colliding
+            # with its neighbour, as on the site at phone width.
+            if pdfmetrics.stringWidth(label, "SansMedium", 7) + 2 <= x(end) - x(start):
+                c.drawString(x(start), bar_y + bar_h + 1.6 * mm, label)
+
+        # Year ticks below.
+        c.setFont("Sans", 6.5)
+        c.setStrokeColor(RULE)
+        c.setLineWidth(0.5)
+        years = [origin] + list(range((origin // 5 + 1) * 5, int(finish) + 1, 5))
+        for year in years:
+            c.line(x(year), bar_y - 0.6 * mm, x(year), 0)
+            c.drawString(x(year) + 1.2, 0.3 * mm, str(year))
+
+
+def entry_header(title, subtitle, dates):
+    """Title and dates on one line, subtitle beneath: the same shape as the site's entries."""
+    head = Table(
+        [[Paragraph(esc(title), S["role"]), Paragraph(esc(dates), S["dates"])]],
+        colWidths=[BODY_W - 40 * mm, 40 * mm],
+        style=TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ]),
+    )
+    sub = Paragraph(subtitle, S["company"])
+    head.is_heading = sub.is_heading = True  # see section(): kept with the next line
+    return [head, sub]
+
+
+ENTRY_GAP = 7  # pt between entries in a section
+LINE_GAP = 1.8  # pt between bullets in an entry
+
+
+def section(title, entries):
+    """A section is a two-column table: title on the left, content on the right.
+
+    Every flowable gets its own row, because a table row cannot break across
+    pages: one row per entry would push a whole job onto the next page and
+    leave a hole behind it.
+    """
+    rows, pads = [], []
+    for entry in entries:
+        items = list(entry) if isinstance(entry, (list, tuple)) else [entry]
+        # A heading must not be stranded at the foot of a page, so an entry's
+        # heading (from entry_header) shares one row with its first line of text.
+        heading = 0
+        while heading < len(items) and getattr(items[heading], "is_heading", False):
+            heading += 1
+        if heading:
+            items = [items[: heading + 1]] + items[heading + 1 :]
+        for i, item in enumerate(items):
+            rows.append(["", item])
+            last = i == len(items) - 1
+            pads.append(ENTRY_GAP if last else LINE_GAP)
+    rows[0][0] = Paragraph(esc(title), S["section"])
+
+    commands = [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, 0), 9),
+        ("LINEABOVE", (0, 0), (-1, 0), 0.5, RULE),
+    ]
+    commands += [("BOTTOMPADDING", (0, r), (-1, r), pad) for r, pad in enumerate(pads)]
+    return Table(rows, colWidths=[LABEL_W, BODY_W], style=TableStyle(commands))
+
+
+def footer(cnv: canvas_mod.Canvas, doc):
     cnv.saveState()
-    cnv.setFont("Helvetica", 8)
-    cnv.setFillColor(GRAY_400)
-    cnv.drawRightString(A4[0] - 18 * mm, 12 * mm, f"Page {doc.page}")
+    cnv.setFont("Sans", 7.5)
+    cnv.setFillColor(GRAPHITE)
+    cnv.drawString(MARGIN, 10 * mm, f"{profile['name']}, {profile['title']}")
+    cnv.drawRightString(PAGE_W - MARGIN, 10 * mm, f"Page {doc.page}")
     cnv.restoreState()
+
+
+# --- The document ----------------------------------------------------------------
 
 
 def build():
     doc = SimpleDocTemplate(
         OUT_PATH,
         pagesize=A4,
-        leftMargin=18 * mm,
-        rightMargin=18 * mm,
-        topMargin=16 * mm,
+        # The page frame pads its content by 6pt on each side. Starting the
+        # frame 6pt further out puts content exactly at MARGIN, so tables that
+        # are CONTENT_W wide line up with plain paragraphs like the name.
+        leftMargin=MARGIN - FRAME_PADDING,
+        rightMargin=MARGIN - FRAME_PADDING,
+        topMargin=13 * mm,
         bottomMargin=16 * mm,
-        title=f"{profile['name']} - CV",
+        title=f"{profile['name']}, CV",
         author=profile["name"],
+        subject=profile["title"],
     )
 
-    story = []
+    story = [Paragraph(profile["name"], S["name"])]
 
-    story.append(Paragraph(profile["name"], styles["name"]))
-    story.append(Paragraph(profile["title"], styles["title"]))
-    contact_line = (
-        f'{profile["location"]} &nbsp;&middot;&nbsp; {profile["email"]} '
-        f'&nbsp;&middot;&nbsp; <link href="{profile["linkedin_url"]}">{profile["linkedin"]}</link>'
+    identity = [
+        Paragraph(profile["title"], S["title"]),
+        Paragraph(esc(profile["location"]), S["meta"]),
+        Paragraph(esc(", ".join(top_skills)), S["meta"]),
+    ]
+    contact = Paragraph(
+        "<br/>".join([
+            link(f"mailto:{profile['email']}", profile["email"]),
+            link(profile["linkedin_url"], "LinkedIn") + "&nbsp;&nbsp;&nbsp;" + link(profile["github_url"], "GitHub"),
+            link(SITE_URL, "bhaviktanna.dev"),
+        ]),
+        S["contact"],
     )
-    story.append(Paragraph(contact_line, styles["contact"]))
-    story.append(Paragraph(" &nbsp;&bull;&nbsp; ".join(top_skills), styles["summary"]))
-    story.append(Paragraph(profile["summary"], styles["bio"]))
-    story.append(Spacer(1, 4))
-    story.append(HRFlowable(width="100%", thickness=0.75, color=GRAY_400 + "80" if False else "#e5e7eb"))
+    story.append(Table(
+        [[identity, contact]],
+        colWidths=[CONTENT_W * 0.6, CONTENT_W * 0.4],
+        style=TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
+        ]),
+    ))
 
-    story.append(Paragraph("EXPERIENCE", styles["section"]))
+    story.append(section("", [Paragraph(esc(profile["summary"]), S["summary"])]))
 
-    for job in experience_full:
-        header_table_data = f'<b>{job["role"]}</b>'
-        story.append(Paragraph(header_table_data, styles["role"]))
-        story.append(Paragraph(f'{job["company"]} &middot; {job["location"]} &nbsp;&nbsp; {job["dates"]}', styles["company"]))
-        for b in job["bullets"]:
-            story.append(Paragraph(b, styles["bullet"], bulletText="•"))
-        story.append(Spacer(1, 8))
+    jobs = []
+    for job in experience:
+        parts = entry_header(job["role"], esc(f"{job['company']}, {job['location']}"), job["dates"])
+        if "bullets" in job:
+            parts += [Paragraph(esc(b), S["bullet"], bulletText="•") for b in job["bullets"]]
+        else:
+            parts.append(Paragraph(esc(job["summary"]), S["body"]))
+        jobs.append(parts)
+    story.append(section("Experience", [[CareerBar(BODY_W, experience)]] + jobs))
 
-    for job in experience_condensed:
-        block = [
-            Paragraph(f'<b>{job["role"]}</b>', styles["role"]),
-            Paragraph(f'{job["company"]} &middot; {job["location"]} &nbsp;&nbsp; {job["dates"]}', styles["company"]),
-            Paragraph(job["summary"], styles["summary"]),
-            Spacer(1, 8),
-        ]
-        story.append(KeepTogether(block))
+    story.append(section("Projects", [
+        (
+            entry_header(p["name"], esc(p["tagline"]), p["date"])
+            + [
+                Paragraph(esc(p["summary"]), S["body"]),
+                Paragraph(esc(p["tech"]) + "&nbsp;&nbsp;&nbsp;" + link(p["url"], p["url"].replace("https://", "").rstrip("/"), "#59615d"), S["tech"]),
+            ]
+        )
+        for p in projects
+    ]))
 
-    story.append(Paragraph("SKILLS &amp; TECHNOLOGIES", styles["section"]))
-    for label, items in skill_groups:
-        story.append(Paragraph(label, styles["skillLabel"]))
-        story.append(Paragraph(items, styles["skillItems"]))
+    skills = Table(
+        [[Paragraph(esc(label), S["skillLabel"]), Paragraph(esc(items), S["body"])] for label, items in skill_groups],
+        colWidths=[44 * mm, BODY_W - 44 * mm],
+        style=TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]),
+    )
+    story.append(section("Skills", [skills]))
 
-    story.append(Paragraph("EDUCATION", styles["section"]))
-    for entry in education:
-        story.append(Paragraph(f'<b>{entry["school"]}</b> &nbsp;&nbsp; {entry["dates"]}', styles["eduSchool"]))
-        story.append(Paragraph(entry["qualification"], styles["eduQual"]))
+    story.append(section("Writing", [
+        (
+            entry_header(w["title"], esc(w["publication"]), w["date"])
+            + [Paragraph(esc(w["summary"]) + "&nbsp;&nbsp;" + link(w["url"], "Read the article", "#59615d"), S["body"])]
+        )
+        for w in writing
+    ]))
 
-    doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    story.append(section("Education", [
+        entry_header(e["school"], esc(e["qualification"]), e["dates"]) for e in education
+    ]))
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
 
 
 if __name__ == "__main__":
     build()
-    print("done")
+    print(f"wrote {os.path.relpath(OUT_PATH)}")

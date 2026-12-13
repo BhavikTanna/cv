@@ -1,8 +1,133 @@
 @import 'tailwindcss';
 
+/*
+  Palette: cool drafting paper and graphite ink, with hi-vis yellow borrowed
+  from the warehouse floor. Yellow is only ever a fill behind dark text (a
+  highlighter), never a text colour, so it stays legible in both schemes.
+*/
+:root {
+  --paper: #f3f4ef;
+  --ink: #1e2422;
+  --graphite: #59615d;
+  --rule: #d3d8d0;
+  --hivis: #f5c400;
+  --on-hivis: #1e2422;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1a1f1d;
+    --ink: #e7eae4;
+    --graphite: #a0a8a3;
+    --rule: #323a37;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-rule: var(--rule);
+  --color-hivis: var(--hivis);
+  --color-on-hivis: var(--on-hivis);
+  --font-display: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Source Serif 4', ui-serif, Georgia, serif;
+}
+
+html {
+  background: var(--paper);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--hivis);
+  color: var(--on-hivis);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 summary {
   list-style: none;
 }
 summary::-webkit-details-marker {
   display: none;
+}
+
+@layer components {
+  .type-name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 62%;
+    font-size: clamp(4rem, 15vw, 10.5rem);
+    line-height: 0.84;
+    letter-spacing: -0.015em;
+  }
+
+  .cv-section {
+    display: grid;
+    gap: 1.5rem 3rem;
+    padding-block: 3rem;
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 3.5rem;
+  }
+
+  .cv-section-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-stretch: 87.5%;
+    font-size: 1.625rem;
+    line-height: 1.1;
+  }
+
+  @media (min-width: 64rem) {
+    .cv-section {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      padding-block: 4.5rem;
+      scroll-margin-top: 0;
+    }
+    .cv-section-title {
+      position: sticky;
+      top: 2rem;
+      align-self: start;
+    }
+  }
+
+  /* Lists read as plain prose ("React, Vite, S3") rather than chips. */
+  .inline-list > li {
+    display: inline;
+  }
+  .inline-list > li:not(:last-child)::after {
+    content: ', ';
+  }
+}
+
+/* The page's one orchestrated moment: the career bar draws itself in, oldest role first. */
+@keyframes grow-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .career-seg {
+    transform-origin: left center;
+    animation: grow-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
 }

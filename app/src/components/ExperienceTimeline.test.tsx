@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ExperienceTimeline } from './ExperienceTimeline'
 import { experience } from '../data/cv'
 
@@ -22,10 +23,10 @@ describe('ExperienceTimeline', () => {
   it('renders company, location and dates for each entry', () => {
     render(<ExperienceTimeline />)
 
-    // Principal Engineer and Tech Lead are both Dunelm · Leicester.
-    expect(screen.getAllByText('Dunelm · Leicester')).toHaveLength(2)
+    // Principal Engineer and Tech Lead are both Dunelm, Leicester.
+    expect(screen.getAllByText('Dunelm, Leicester')).toHaveLength(2)
     expect(screen.getByText('November 2022 - Present (3 years 10 months)')).toBeInTheDocument()
-    expect(screen.getByText('Thales · Greater Leicester Area')).toBeInTheDocument()
+    expect(screen.getByText('Thales, Greater Leicester Area')).toBeInTheDocument()
   })
 
   it('opens roles by default unless marked defaultOpen: false', () => {
@@ -58,5 +59,37 @@ describe('ExperienceTimeline', () => {
     for (const bullet of principalEngineer.bullets) {
       expect(screen.getByText(bullet)).toBeInTheDocument()
     }
+  })
+
+  it('draws one career bar segment per role, linked to that role', () => {
+    render(<ExperienceTimeline />)
+    const bar = within(screen.getByRole('figure', { name: /Career timeline/ }))
+
+    const segments = bar.getAllByRole('link')
+    expect(segments).toHaveLength(experience.length)
+    // The bar reads oldest to newest, the list newest to oldest.
+    expect(segments[0]).toHaveAccessibleName(/Software Engineer at Thales/)
+    expect(segments.at(-1)).toHaveAttribute('href', '#role-0')
+  })
+
+  it('highlights the current role on the bar to start with', () => {
+    render(<ExperienceTimeline />)
+    const current = screen.getByRole('link', { name: /Principal Engineer at Dunelm/ })
+    expect(current).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('opens a collapsed role and highlights it when its segment is clicked', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<ExperienceTimeline />)
+    const thalesIndex = experience.findIndex((job) => job.company === 'Thales')
+    const details = container.querySelectorAll('details')[thalesIndex]
+    expect(details.open).toBe(false)
+
+    const segment = screen.getByRole('link', { name: /at Thales/ })
+    await user.click(segment)
+
+    expect(details.open).toBe(true)
+    expect(segment).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: /Principal Engineer at Dunelm/ })).not.toHaveAttribute('aria-current')
   })
 })

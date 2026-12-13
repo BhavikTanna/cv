@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 
 const sections = [
   { id: 'experience', label: 'Experience' },
+  { id: 'projects', label: 'Projects' },
   { id: 'skills', label: 'Skills' },
-  { id: 'education', label: 'Education' },
   { id: 'writing', label: 'Writing' },
+  { id: 'education', label: 'Education' },
 ]
 
 // How far below the sticky nav a section's top has to cross before it counts as "current".
@@ -70,21 +71,26 @@ export function MobileSectionNav() {
   }
 
   return (
-    <nav className="sticky top-0 z-10 -mx-6 mb-8 flex gap-1 overflow-x-auto border-b border-gray-200 bg-white px-6 py-3 sm:-mx-8 sm:px-8 lg:hidden dark:border-gray-800 dark:bg-gray-950">
-      {sections.map((s) => (
-        <a
-          key={s.id}
-          href={`#${s.id}`}
-          onClick={() => handleTap(s.id)}
-          className={`shrink-0 rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition-colors ${
-            activeId === s.id
-              ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-              : 'text-gray-500 dark:text-gray-400'
-          }`}
-        >
-          {s.label}
-        </a>
-      ))}
+    <nav
+      aria-label="Sections"
+      className="sticky top-0 z-20 -mx-5 flex gap-1 overflow-x-auto border-b border-rule bg-paper px-5 py-2.5 sm:-mx-8 sm:px-8 lg:hidden"
+    >
+      {sections.map((s) => {
+        const isActive = activeId === s.id
+        return (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            onClick={() => handleTap(s.id)}
+            aria-current={isActive ? 'location' : undefined}
+            className={`shrink-0 rounded-[3px] px-2.5 py-1 font-display text-[0.9375rem] font-semibold whitespace-nowrap transition-colors ${
+              isActive ? 'bg-hivis text-on-hivis' : 'text-graphite'
+            }`}
+          >
+            {s.label}
+          </a>
+        )
+      })}
     </nav>
   )
 }

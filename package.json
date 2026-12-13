@@ -4,14 +4,21 @@
   "packageManager": "yarn@4.18.0",
   "workspaces": [
     "app",
+    "game",
     "infra"
   ],
   "scripts": {
-    "dev": "yarn workspace cv-app dev",
-    "build": "yarn workspace cv-app build",
-    "lint": "yarn workspace cv-app lint",
-    "test": "yarn workspace cv-app test",
+    "dev": "yarn workspaces foreach --all --parallel --interlaced --include cv-app --include brickwords-app run dev",
+    "dev:cv": "yarn workspace cv-app dev",
+    "dev:game": "yarn workspace brickwords-app dev",
+    "build": "yarn workspace cv-app build && yarn workspace brickwords-app build",
+    "lint": "yarn workspace cv-app lint && yarn workspace brickwords-app lint",
+    "test": "yarn workspace cv-app test && yarn workspace brickwords-app test && yarn workspace cv-infra test",
+    "check": "yarn lint && yarn test && yarn build",
+    "infra:typecheck": "yarn workspace cv-infra run typecheck",
     "cdk": "yarn workspace cv-infra cdk",
+    "synth": "yarn build && yarn workspace cv-infra synth",
+    "diff": "yarn build && yarn workspace cv-infra diff",
     "deploy": "yarn build && yarn workspace cv-infra cdk deploy"
   }
 }

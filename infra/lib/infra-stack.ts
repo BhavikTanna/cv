@@ -13,40 +13,18 @@ import * as path from 'path';
 const BUDGET_ALERT_EMAIL = 'bhaviktanna@gmail.com';
 const DOMAIN_NAME = 'bhaviktanna.dev';
 
-// The Brickwords game is a separate project with its own stack and bucket. It
-// is served from this distribution because this stack owns the apex domain.
-// The bucket name is a literal on both sides: the two stacks deploy
-// independently, so they agree on a name rather than a CloudFormation
-// reference. Must match `bucketName` in the brickwords stack.
-const GAME_BUCKET_NAME = 'bhaviktanna-brickwords-site';
+// The Brickwords game is a workspace in this repo (game/), served from this
+// distribution at /brickwords. It gets its own bucket rather than a prefix in
+// the CV's: the CV's deployment prunes with --delete at the root, so sharing a
+// bucket would mean one forgotten exclude silently wiping the game.
 const GAME_PATH = 'brickwords';
 
 /*
-  Viewer-request function for the game's behaviours only.
-
-  CloudFront's defaultRootObject resolves "/" and nothing else, so a request for
-  /brickwords/ asks S3 for a key that does not exist. S3 404s, and this
-  distribution's own errorResponses below turn that into the CV's index.html —
-  they are distribution-wide, not per-behaviour, so they cannot be overridden
-  for this path. Rewriting the URI here stops the origin 404ing in the first
-  place.
-
-  Kept inline deliberately: infra/.gitignore excludes *.js, so a separate file
-  here would not be committed. The source of truth, with unit tests, is
-  infra/cloudfront/rewrite-index.js in the bhavik-puzzle-game repo — keep the
-  two in step. ES5 only; the CloudFront Functions runtime has no endsWith.
+  Viewer-request function for the game's behaviours only. See the file itself for
+  why it exists; it has unit tests alongside it, which is why it is a real file
+  rather than an inline string.
 */
-const REWRITE_INDEX_CODE = `
-function handler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var lastSegment = uri.substring(uri.lastIndexOf('/') + 1);
-  if (lastSegment.indexOf('.') === -1) {
-    request.uri = lastSegment === '' ? uri + 'index.html' : uri + '/index.html';
-  }
-  return request;
-}
-`;
+const REWRITE_INDEX_PATH = path.join(__dirname, '..', 'cloudfront', 'rewrite-index.js');
 
 export class InfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -103,17 +81,19 @@ export class InfraStack extends cdk.Stack {
     // serve the CV. Both are more specific than the default, so they take
     // precedence over it.
     //
-    // The game's own stack writes the bucket policy granting this distribution
-    // read access. withOriginAccessControl creates the OAC here but cannot
-    // update an imported bucket's policy, and may warn as much — that is
-    // expected, not a failure.
-    // fromBucketName assumes the bucket sits in THIS stack's region when it
-    // builds the origin domain name, so the brickwords stack has to deploy to
-    // the same region as this one. Both default to us-east-1.
-    const gameBucket = s3.Bucket.fromBucketName(this, 'BrickwordsBucket', GAME_BUCKET_NAME);
+    // Owned by this stack now, so CDK writes the OAC bucket policy itself —
+    // no fixed name to agree on, and no "cannot update an imported bucket"
+    // warning to explain away.
+    const gameBucket = new s3.Bucket(this, 'BrickwordsBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
 
     const rewriteIndex = new cloudfront.Function(this, 'BrickwordsRewriteIndex', {
-      code: cloudfront.FunctionCode.fromInline(REWRITE_INDEX_CODE),
+      code: cloudfront.FunctionCode.fromFile({ filePath: REWRITE_INDEX_PATH }),
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       comment: `Resolve /${GAME_PATH} and /${GAME_PATH}/ to /${GAME_PATH}/index.html`,
     });
@@ -133,6 +113,42 @@ export class InfraStack extends cdk.Stack {
 
     distribution.addBehavior(`/${GAME_PATH}`, gameOrigin, gameBehavior);
     distribution.addBehavior(`/${GAME_PATH}/*`, gameOrigin, gameBehavior);
+
+    /*
+      Two uploads, in this order, so a visitor never gets an index.html that
+      points at assets which have not landed yet. Fingerprinted assets are safe
+      to cache forever; index.html must not be cached at all, and is the only
+      path worth invalidating because everything else is content-hashed.
+
+      The key prefix matches Vite's `base` in game/vite.config.ts, so CloudFront
+      can forward the request URI to S3 unchanged.
+    */
+    const gameAssets = new s3deploy.BucketDeployment(this, 'DeployBrickwordsAssets', {
+      sources: [s3deploy.Source.asset(path.join(__dirname, '..', '..', 'game', 'dist'))],
+      destinationBucket: gameBucket,
+      destinationKeyPrefix: GAME_PATH,
+      exclude: ['index.html'],
+      prune: true,
+      cacheControl: [
+        s3deploy.CacheControl.setPublic(),
+        s3deploy.CacheControl.maxAge(cdk.Duration.days(365)),
+        s3deploy.CacheControl.immutable(),
+      ],
+    });
+
+    const gameHtml = new s3deploy.BucketDeployment(this, 'DeployBrickwordsHtml', {
+      sources: [s3deploy.Source.asset(path.join(__dirname, '..', '..', 'game', 'dist'))],
+      destinationBucket: gameBucket,
+      destinationKeyPrefix: GAME_PATH,
+      exclude: ['*'],
+      include: ['index.html'],
+      prune: false,
+      cacheControl: [s3deploy.CacheControl.noCache(), s3deploy.CacheControl.mustRevalidate()],
+      distribution,
+      // Both forms of the entry URL: each is cached as a separate object.
+      distributionPaths: [`/${GAME_PATH}`, `/${GAME_PATH}/`, `/${GAME_PATH}/index.html`],
+    });
+    gameHtml.node.addDependency(gameAssets);
 
     // Untouched by the above: this deploys the CV into the CV's own bucket.
     // The game lives in a separate bucket, so this deployment's pruning can
@@ -168,6 +184,15 @@ export class InfraStack extends cdk.Stack {
 
     new cdk.CfnOutput(this, 'BucketName', {
       value: siteBucket.bucketName,
+    });
+
+    new cdk.CfnOutput(this, 'BrickwordsUrl', {
+      value: `https://${DOMAIN_NAME}/${GAME_PATH}`,
+      description: 'The word game, served from this distribution',
+    });
+
+    new cdk.CfnOutput(this, 'BrickwordsBucketName', {
+      value: gameBucket.bucketName,
     });
 
     // AWS Budgets is account-wide, not scoped to this stack's resources.
