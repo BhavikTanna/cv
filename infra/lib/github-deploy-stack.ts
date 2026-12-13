@@ -6,6 +6,17 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 export const GITHUB_REPO = 'BhavikTanna/cv';
 export const DEPLOY_BRANCH = 'main';
 
+/*
+  The repository uses GitHub's immutable OIDC subject, which carries the owner
+  and repository IDs as well as their names. The IDs never change, so if the
+  repository were renamed or deleted, someone recreating "BhavikTanna/cv"
+  would get different IDs and could not deploy here.
+
+  Read the prefix with:
+    gh api repos/BhavikTanna/cv/actions/oidc/customization/sub --jq .sub_claim_prefix
+*/
+export const GITHUB_SUBJECT_PREFIX = 'repo:BhavikTanna@8642694/cv@1335427949';
+
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
 // The qualifier `cdk bootstrap` uses unless told otherwise. The deploy role
@@ -44,7 +55,7 @@ export class GitHubDeployStack extends cdk.Stack {
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${GITHUB_REPO}:ref:refs/heads/${DEPLOY_BRANCH}`,
+          [`${GITHUB_OIDC_HOST}:sub`]: `${GITHUB_SUBJECT_PREFIX}:ref:refs/heads/${DEPLOY_BRANCH}`,
         },
       }),
     });

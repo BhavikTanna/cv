@@ -22,7 +22,7 @@ describe('GitHubDeployStack', () => {
             Condition: {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                'token.actions.githubusercontent.com:sub': 'repo:BhavikTanna/cv:ref:refs/heads/main',
+                'token.actions.githubusercontent.com:sub': 'repo:BhavikTanna@8642694/cv@1335427949:ref:refs/heads/main',
               },
             },
           }),
