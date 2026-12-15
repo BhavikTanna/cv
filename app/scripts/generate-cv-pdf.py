@@ -67,10 +67,10 @@ S = {
     "role": style("role", fontName="Heading", fontSize=11, leading=13.5),
     "dates": style("dates", fontSize=8.5, leading=11, textColor=GRAPHITE, alignment=2),
     "company": style("company", fontName="SansMedium", fontSize=9, leading=12, spaceAfter=3),
-    "body": style("body", fontName="Serif", fontSize=9, leading=12.3),
-    "bullet": style("bullet", fontName="Serif", fontSize=9, leading=12.3, leftIndent=10, bulletIndent=1, bulletFontName="Sans", bulletColor=GRAPHITE),
+    "body": style("body", fontName="Serif", fontSize=9, leading=11.8),
+    "bullet": style("bullet", fontName="Serif", fontSize=9, leading=11.8, leftIndent=10, bulletIndent=1, bulletFontName="Sans", bulletColor=GRAPHITE),
     "tech": style("tech", fontSize=8.5, leading=11.5, textColor=GRAPHITE, spaceBefore=3),
-    "skillLabel": style("skillLabel", fontName="SansSemiBold", fontSize=8.8, leading=12.3),
+    "skillLabel": style("skillLabel", fontName="SansSemiBold", fontSize=8.8, leading=11.8),
 }
 
 # --- Content: a hand-kept copy of src/data/cv.ts ------------------------------
@@ -184,6 +184,17 @@ experience = [
 ]
 
 projects = [
+    {
+        "name": "Unrushed",
+        "tagline": "AI conversation practice for people who stutter",
+        "date": "December 2026",
+        "summary": (
+            "Talk through difficult conversations with a patient AI voice partner. Your turn ends only when you say "
+            "it does, so pauses and blocks never cut you off, and the debrief is never about fluency."
+        ),
+        "tech": "TypeScript, React, Amazon Bedrock, Amazon Polly, AWS Lambda, DynamoDB, AWS CDK",
+        "url": "https://unrushed.bhaviktanna.dev",
+    },
     {
         "name": "Brickwords",
         "tagline": "Word puzzle game",
@@ -300,8 +311,8 @@ def entry_header(title, subtitle, dates):
     return [head, sub]
 
 
-ENTRY_GAP = 7  # pt between entries in a section
-LINE_GAP = 1.8  # pt between bullets in an entry
+ENTRY_GAP = 6  # pt between entries in a section
+LINE_GAP = 1  # pt between bullets in an entry
 
 
 def section(title, entries):

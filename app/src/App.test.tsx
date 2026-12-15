@@ -90,12 +90,13 @@ describe('App', () => {
 
   it('tags each project with the technologies it was built with', () => {
     render(<App />)
-    // Scoped for the same reason as the skills test, in reverse.
-    const section = within(document.getElementById('projects') as HTMLElement)
     for (const project of projects) {
+      // Scoped to the project's own link: projects share technologies with each
+      // other as well as with the Skills section.
+      const entry = within(screen.getByRole('link', { name: new RegExp(project.name) }))
       expect(project.tech.length).toBeGreaterThan(0)
       for (const item of project.tech) {
-        expect(section.getByText(item)).toBeInTheDocument()
+        expect(entry.getByText(item)).toBeInTheDocument()
       }
     }
   })

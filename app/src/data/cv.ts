@@ -153,6 +153,15 @@ export type ProjectEntry = {
 
 export const projects: ProjectEntry[] = [
   {
+    name: 'Unrushed',
+    tagline: 'AI conversation practice for people who stutter',
+    date: 'December 2026',
+    summary:
+      'Practise difficult conversations, such as booking a GP appointment, by talking them through with a patient AI voice partner. Your turn ends only when you say it does: nothing listens for silence, so pauses and blocks never cut you off. Afterwards you get a short debrief on what you got across, never on fluency.',
+    tech: ['TypeScript', 'React', 'Vite', 'Amazon Bedrock', 'Amazon Polly', 'AWS Lambda', 'DynamoDB', 'AWS CDK', 'CloudFront'],
+    url: 'https://unrushed.bhaviktanna.dev',
+  },
+  {
     name: 'Brickwords',
     tagline: 'Word puzzle game',
     date: 'August 2026',
